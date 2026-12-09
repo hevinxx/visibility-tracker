@@ -1,5 +1,65 @@
 # VisibilityTracker for Jetpack Compose [![](https://jitpack.io/v/hevinxx/visibility-tracker.svg)](https://jitpack.io/#hevinxx/visibility-tracker)
 
+> [!WARNING]
+> **This library is deprecated and no longer maintained.**
+> Jetpack Compose now has `Modifier.onVisibilityChanged` (`androidx.compose.ui:ui` 1.9.0 or later). Use it instead. See [Migration](#migration).
+> The repository stays available, and existing JitPack versions continue to resolve.
+
+## Migration
+`Modifier.onVisibilityChanged` replaces `VisibilityTracker`. `threshold` maps to `minFractionVisible`. Both default to `1f`.
+
+```kotlin
+// Before
+VisibilityTracker(
+    threshold = 0.5f,
+    onVisibilityChanged = { isVisible -> /* ... */ },
+) {
+    // content
+}
+
+// After
+Box(
+    modifier = Modifier.onVisibilityChanged(minFractionVisible = 0.5f) { isVisible -> /* ... */ }
+) {
+    // content
+}
+```
+
+`Modifier.onVisibilityChanged` does not observe the lifecycle. `VisibilityTracker` reports `false` on `ON_STOP` by default (`treatOnStopAsInvisible = true`). To keep that behavior, combine the modifier with `LifecycleStartEffect` from `androidx.lifecycle:lifecycle-runtime-compose`:
+
+```kotlin
+@Composable
+fun VisibilityTrackedBox(
+    minFractionVisible: Float,
+    onVisibilityChanged: (Boolean) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var isStarted by remember { mutableStateOf(false) }
+    var isInViewport by remember { mutableStateOf(false) }
+    val currentOnVisibilityChanged by rememberUpdatedState(onVisibilityChanged)
+
+    LifecycleStartEffect(Unit) {
+        isStarted = true
+        onStopOrDispose { isStarted = false }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { isStarted && isInViewport }
+            .dropWhile { !it }
+            .collect { currentOnVisibilityChanged(it) }
+    }
+
+    Box(
+        modifier = Modifier.onVisibilityChanged(minFractionVisible = minFractionVisible) {
+            isInViewport = it
+        }
+    ) {
+        content()
+    }
+}
+```
+
+---
+
 `VisibilityTracker` is a Jetpack Compose library designed to track the visibility ratio of composables within your app. It's particularly useful in complex UIs with nested scrollable elements, like `LazyColumn` and `LazyRow`, allowing you to execute logic based on how much of a component is visible on screen. Additionally, it supports treating components as invisible during the `onStop` lifecycle event, making it ideal for managing visibility-related logic efficiently.
 
 ## Features
@@ -55,12 +115,9 @@ VisibilityTracker(
 - The visibility ratio calculation accounts for the visible area of the content relative to its total area, adjusting for any overlap with parent composables or the edge of the screen.
 
 ## Limitations
-The Visibility Tracker comes with certain limitations. We welcome pull requests if you have solutions to these problems or any enhancements.
+The Visibility Tracker comes with certain limitations.
 - Tracking precision is compromised when a popup overlays part of a view. This is due to the lack of a parent-child relationship between the popup and the underlying view, making it challenging to accurately detect visibility changes.
 - Setting the threshold to 0f may not accurately capture the moment a composable becomes fully invisible. This limitation arises from the way visibility changes are detected and reported, particularly in scenarios where onGloballyPositioned does not get called as the view disappears.
-
-## Contributing
-We welcome contributions to `VisibilityTracker`! Please feel free to submit issues or pull requests for bugs, feature requests, or documentation improvements.
 
 ## License
 VisibilityTracker is open-source software licensed under the MIT license.
