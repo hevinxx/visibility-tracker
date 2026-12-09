@@ -53,6 +53,11 @@ import androidx.lifecycle.LifecycleEventObserver
  * relative to its total area, adjusting for any overlap with parent composables or the edge
  * of the screen.
  */
+@Deprecated(
+    message = "VisibilityTracker is no longer maintained. Use Modifier.onVisibilityChanged " +
+        "from androidx.compose.ui:ui 1.9.0 or later. It does not treat ON_STOP as invisible; " +
+        "see the README for a migration example.",
+)
 @Composable
 fun VisibilityTracker(
     threshold: Float = 1f,
